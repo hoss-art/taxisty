@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تاكسيستي — مشوارك في ليبيا</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-lg border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shadow-md font-extrabold text-xl">
+          <i data-lucide="car-front" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-extrabold tracking-tight leading-none text-amber-400">تاكسيستي</h1>
+            <span class="text-[11px] bg-slate-800 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold">ليبيا • طبرق</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-0.5">مشوارك بسعرك • الدفع كاش فقط</p>
+        </div>
+      </div>
+
+      <!-- Nav Tabs -->
+      <nav class="flex items-center gap-1.5 bg-slate-800/80 p-1 rounded-xl border border-slate-700/60 overflow-x-auto max-w-full">
+        <button id="nav-ride" data-view="ride" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1.5 bg-amber-400 text-slate-950 transition">
+          <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <span>اطلب تاكسي</span>
+        </button>
+        <button id="nav-driver" data-view="driver" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1.5 text-slate-200 hover:bg-slate-700 transition">
+          <i data-lucide="steering-wheel" class="w-4 h-4"></i>
+          <span>وضع السائق</span>
+        </button>
+        <button id="nav-reviews" data-view="reviews" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1.5 text-slate-200 hover:bg-slate-700 transition">
+          <i data-lucide="star" class="w-4 h-4"></i>
+          <span>التقييمات</span>
+        </button>
+        <button id="nav-auth" data-view="auth" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-bold flex items-center gap-1.5 text-slate-200 hover:bg-slate-700 transition">
+          <i data-lucide="user-circle-2" class="w-4 h-4"></i>
+          <span id="nav-auth-label">تسجيل / دخول</span>
+        </button>
+      </nav>
+
+      <!-- GPS 10s Live Status -->
+      <div class="hidden md:flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700 text-xs">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-slate-300">GPS يحدّث بعد:</span>
+        <span id="gps-countdown-top" class="font-bold text-amber-400 tabular-nums w-6 text-center">10ث</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Eid Surge Active Banner -->
+  <div id="eid-banner" class="hidden bg-gradient-to-l from-amber-500 via-yellow-400 to-amber-500 text-slate-950 font-bold text-sm py-2 px-4 text-center shadow-sm">
+    <div class="max-w-7xl mx-auto flex items-center justify-center gap-2 flex-wrap">
+      <i data-lucide="sparkles" class="w-4 h-4"></i>
+      <span id="eid-banner-text">تم تفعيل تسعيرة عيد الفطر المبارك (+25% زيادة بسيطة على سعر الكيلومتر)</span>
+      <button id="btn-disable-eid" class="underline text-xs bg-slate-950/10 hover:bg-slate-950/20 px-2 py-0.5 rounded-md">إلغاء التفعيل</button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5">
+
+    <!-- Signed-in user mini strip -->
+    <div id="user-strip" class="hidden mb-4 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap shadow-sm">
+      <div class="flex items-center gap-3">
+        <div id="user-strip-avatar" class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center font-extrabold">
+          <i data-lucide="user" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <span id="user-strip-name">—</span>
+            <span id="user-strip-role" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">—</span>
+          </div>
+          <div id="user-strip-sub" class="text-xs text-slate-500">—</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold">دفع كاش فقط</span>
+        <button id="btn-logout" class="text-xs text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg font-bold border border-rose-200 transition">خروج</button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: RIDE REQUEST & LIVE MAP -->
+    <section id="view-ride" class="view-panel">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Right Panel (Booking & Bargaining) -->
+        <div class="lg:col-span-5 flex flex-col gap-4 order-2 lg:order-1">
+
+          <!-- Rate & Eid Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-extrabold text-slate-900 flex items-center gap-2 text-sm">
+                <i data-lucide="banknote" class="w-4 h-4 text-emerald-600"></i>
+                تسعيرة الكيلومتر والدفع كاش
+              </h2>
+              <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">كاش فقط</span>
+            </div>
+
+            <!-- Rate per km selector -->
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <button data-rate="1.0" class="rate-btn py-2 px-2 rounded-xl border text-center transition border-slate-200 hover:border-amber-400">
+                <div class="text-sm font-extrabold text-slate-900">1.00 د.ل</div>
+                <div class="text-[10px] text-slate-500">اقتصادي / كم</div>
+              </button>
+              <button data-rate="1.25" class="rate-btn py-2 px-2 rounded-xl border text-center transition border-amber-400 bg-amber-50 ring-1 ring-amber-400">
+                <div class="text-sm font-extrabold text-slate-900">1.25 د.ل</div>
+                <div class="text-[10px] text-amber-700 font-semibold">قياسي / كم</div>
+              </button>
+              <button data-rate="1.5" class="rate-btn py-2 px-2 rounded-xl border text-center transition border-slate-200 hover:border-amber-400">
+                <div class="text-sm font-extrabold text-slate-900">1.50 د.ل</div>
+                <div class="text-[10px] text-slate-500">مريح / كم</div>
+              </button>
+            </div>
+
+            <!-- Eid Surge Toggle -->
+            <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <div class="text-xs">
+                <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="moon-star" class="w-3.5 h-3.5 text-amber-500"></i>
+                  مناسبة / وقت الأعياد
+                </div>
+                <div class="text-[11px] text-slate-500">زيادة بسيطة +25% في العيد</div>
+              </div>
+              <select id="eid-select" class="text-xs font-bold bg-white border border-slate-300 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-amber-400">
+                <option value="none">أيام عادية (0%)</option>
+                <option value="fitr">عيد الفطر (+25%)</option>
+                <option value="adha">عيد الأضحى (+25%)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Pickup / Destination Form -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="font-extrabold text-slate-900 text-base flex items-center gap-2">
+                <i data-lucide="navigation" class="w-5 h-5 text-amber-500"></i>
+                اطلب مشوارك
+              </h2>
+              <button id="btn-locate-me" class="text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
+                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                تحديد GPS
+              </button>
+            </div>
+
+            <!-- Pickup -->
+            <div class="mb-3">
+              <label class="block text-xs font-bold text-slate-600 mb-1">نقطة الانطلاق (موقعك الحالي)</label>
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus-within:ring-2 focus-within:ring-amber-400 focus-within:border-amber-400">
+                <span class="w-3 h-3 rounded-full bg-blue-600 shrink-0"></span>
+                <input id="pickup-input" type="text" value="وسط مدينة طبرق (موقع GPS)" class="w-full bg-transparent text-sm font-semibold focus:outline-none" />
+                <button id="btn-pick-start" title="اختر نقطة الانطلاق من الخريطة" class="text-[11px] font-bold text-slate-600 hover:text-amber-600 shrink-0">من الخريطة</button>
+              </div>
+            </div>
+
+            <!-- Destination -->
+            <div class="mb-3">
+              <label class="block text-xs font-bold text-slate-600 mb-1">وين تبي تمشي؟ (الوجهة / التركينة)</label>
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus-within:ring-2 focus-within:ring-amber-400 focus-within:border-amber-400">
+                <span class="w-3 h-3 rounded-full bg-amber-500 shrink-0"></span>
+                <input id="dest-input" type="text" placeholder="اختر معلم أو انقر على الخريطة" class="w-full bg-transparent text-sm font-semibold focus:outline-none" />
+                <button id="btn-pick-dest" title="اختر الوجهة من الخريطة" class="text-[11px] font-bold text-slate-600 hover:text-amber-600 shrink-0">من الخريطة</button>
+              </div>
+
+              <!-- Quick real Tobruk landmarks -->
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button data-landmark="medical" class="landmark-btn text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 px-2.5 py-1 rounded-full transition">مركز طبرق الطبي</button>
+                <button data-landmark="university" class="landmark-btn text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 px-2.5 py-1 rounded-full transition">جامعة طبرق</button>
+                <button data-landmark="port" class="landmark-btn text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 px-2.5 py-1 rounded-full transition">ميناء طبرق</button>
+                <button data-landmark="center" class="landmark-btn text-[11px] font-semibold bg-slate-100 hover:bg-amber-100 hover:text-amber-900 text-slate-700 px-2.5 py-1 rounded-full transition">وسط المدينة</button>
+              </div>
+            </div>
+
+            <!-- Distance & Fare Estimate Summary -->
+            <div id="trip-estimate-box" class="bg-slate-900 text-white rounded-xl p-3 mb-3 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] text-slate-400">المسافة التقريبية</div>
+                <div id="est-distance" class="text-base font-extrabold text-white">— كم</div>
+              </div>
+              <div class="h-8 w-px bg-slate-700"></div>
+              <div>
+                <div class="text-[11px] text-slate-400">الزمن المتوقع</div>
+                <div id="est-time" class="text-base font-extrabold text-white">— دقيقة</div>
+              </div>
+              <div class="h-8 w-px bg-slate-700"></div>
+              <div class="text-left">
+                <div class="text-[11px] text-slate-400">السعر المرجعي</div>
+                <div id="est-fare" class="text-base font-extrabold text-amber-400">— د.ل</div>
+              </div>
+            </div>
+
+            <!-- Passenger Fare Proposal (inDrive style) -->
+            <div class="mb-3">
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold text-slate-700">اعرض سعرك للمشوار (د.ل كاش)</label>
+                <span id="eid-diff-note" class="text-[11px] text-amber-700 font-semibold hidden">شامل زيادة العيد +25%</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-offer-minus" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-lg text-slate-800 transition">-</button>
+                <div class="relative flex-1">
+                  <input id="offer-price-input" type="number" min="1" step="0.5" value="5" class="w-full text-center text-xl font-extrabold py-2 bg-amber-50 border-2 border-amber-400 rounded-xl focus:outline-none text-slate-900" />
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-700">د.ل</span>
+                </div>
+                <button id="btn-offer-plus" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-extrabold text-lg text-slate-800 transition">+</button>
+              </div>
+            </div>
+
+            <!-- Request Notes -->
+            <div class="mb-3">
+              <input id="ride-note-input" type="text" placeholder="ملاحظة للسائق (مثلاً: جنب المخبز، لابس جاكيت أسود)" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            </div>
+
+            <!-- Submit Ride Button -->
+            <button id="btn-request-taxi" class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 active:scale-[0.99] text-slate-950 font-extrabold text-base shadow-md flex items-center justify-center gap-2 transition">
+              <i data-lucide="send" class="w-5 h-5"></i>
+              <span>أرسل طلب التاكسي</span>
+            </button>
+          </div>
+
+          <!-- Active Negotiation / Offers Box -->
+          <div id="negotiation-panel" class="hidden bg-white rounded-2xl border-2 border-amber-400 p-4 shadow-md">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-slate-900 flex items-center gap-2 text-sm">
+                <i data-lucide="handshake" class="w-4 h-4 text-amber-500"></i>
+                عروض السائقين والمفاوضة
+              </h3>
+              <button id="btn-cancel-request" class="text-xs font-bold text-rose-600 hover:underline">إلغاء الطلب</button>
+            </div>
+            <div id="current-request-summary" class="text-xs bg-slate-50 border border-slate-200 rounded-xl p-2.5 mb-3 text-slate-700"></div>
+            <div id="driver-offers-list" class="flex flex-col gap-2.5"></div>
+          </div>
+
+          <!-- Active Trip Status Card -->
+          <div id="active-trip-panel" class="hidden bg-slate-900 text-white rounded-2xl p-4 shadow-xl border border-amber-400/50">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="trip-status-badge" class="text-sm font-extrabold text-amber-400">السائق في طريقه إليك</span>
+              </div>
+              <span id="trip-fare-badge" class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs font-bold px-2.5 py-1 rounded-full">0 د.ل كاش</span>
+            </div>
+            <div id="active-trip-driver" class="bg-slate-800/80 rounded-xl p-3 flex items-center justify-between gap-2 mb-3"></div>
+            <div class="w-full bg-slate-800 rounded-full h-2.5 mb-3 overflow-hidden">
+              <div id="trip-progress-bar" class="bg-amber-400 h-2.5 rounded-full transition-all duration-500" style="width: 15%"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-finish-trip" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-sm transition flex items-center justify-center gap-1.5">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                إنهاء الرحلة ودفع كاش
+              </button>
+              <button id="btn-abort-trip" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-900/60 text-rose-300 border border-slate-700 text-xs font-bold transition">إلغاء</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Left Panel (Interactive Map) -->
+        <div class="lg:col-span-7 flex flex-col gap-3 order-1 lg:order-2">
+          <!-- Map Controls Bar -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-2.5 flex items-center justify-between gap-2 flex-wrap shadow-sm">
+            <div class="flex items-center gap-2 text-xs">
+              <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-bold flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-blue-600 animate-ping"></span>
+                GPS: <span id="gps-countdown-map" class="tabular-nums">10ث</span>
+              </span>
+              <span id="gps-coords-label" class="text-slate-500 font-mono text-[11px] hidden sm:inline">32.0836, 23.9764</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button id="btn-map-streets" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900 text-white transition">شوارع</button>
+              <button id="btn-map-sat" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition">قمر صناعي</button>
+              <a id="btn-open-gmaps" href="https://www.google.com/maps/search/?api=1&query=32.0836,23.9764" target="_blank" rel="noopener noreferrer" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 transition">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                خرائط جوجل (المحلات)
+              </a>
+            </div>
+          </div>
+
+          <!-- Map Mode Hint -->
+          <div id="map-mode-hint" class="hidden bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold px-3 py-2 rounded-xl flex items-center justify-between">
+            <span id="map-mode-text">انقر على الخريطة لتحديد الوجهة</span>
+            <button id="btn-cancel-map-pick" class="underline">إلغاء</button>
+          </div>
+
+          <!-- Leaflet Map Container -->
+          <div class="relative rounded-2xl overflow-hidden border border-slate-300 shadow-md bg-slate-200">
+            <div id="map"></div>
+          </div>
+
+          <!-- Map Legend -->
+          <div class="bg-white rounded-xl border border-slate-200 px-3 py-2 flex items-center justify-between flex-wrap gap-2 text-[11px] text-slate-600">
+            <div class="flex items-center gap-3 flex-wrap">
+              <span class="flex items-center gap-1 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>موقعك (GPS)</span>
+              <span class="flex items-center gap-1 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>الوجهة</span>
+              <span class="flex items-center gap-1 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>معالم طبرق</span>
+              <span class="flex items-center gap-1 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-slate-900"></span>سيارات متاحة</span>
+            </div>
+            <span class="text-slate-400">انقر على الخريطة أو اختر معلم للوجهة</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: DRIVER DASHBOARD (وضع السائق) -->
+    <section id="view-driver" class="view-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Driver Profile & Status -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+          <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-lg">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-extrabold text-lg text-amber-400 flex items-center gap-2">
+                <i data-lucide="car" class="w-5 h-5"></i>
+                لوحة السائق
+              </h2>
+              <button id="btn-driver-online" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500 text-slate-950 flex items-center gap-1.5 transition">
+                <span class="w-2 h-2 rounded-full bg-slate-950"></span>
+                متصل (يستقبل)
+              </button>
+            </div>
+
+            <div class="bg-slate-800/80 rounded-xl p-3 mb-4 text-sm">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-slate-400 text-xs">الاسم:</span>
+                <span id="drv-card-name" class="font-bold">سالم الفيتوري</span>
+              </div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-slate-400 text-xs">السيارة:</span>
+                <span id="drv-card-car" class="font-bold">تويوتا كورولا 2018 • أبيض</span>
+              </div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-slate-400 text-xs">التقييم:</span>
+                <span id="drv-card-rating" class="font-bold text-amber-400">4.8 ★</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400 text-xs">حالة الأوراق:</span>
+                <span id="drv-card-docs" class="text-xs font-bold text-emerald-400">مكتملة (5/5 صور)</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-center">
+              <div class="bg-slate-800 rounded-xl p-3">
+                <div class="text-xs text-slate-400">رحلات اليوم</div>
+                <div id="drv-trips-count" class="text-2xl font-extrabold text-white mt-0.5">4</div>
+              </div>
+              <div class="bg-slate-800 rounded-xl p-3">
+                <div class="text-xs text-slate-400">تحصيل كاش</div>
+                <div id="drv-earnings-sum" class="text-2xl font-extrabold text-emerald-400 mt-0.5">42 د.ل</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm text-xs text-slate-600">
+            <h3 class="font-extrabold text-slate-900 text-sm mb-2 flex items-center gap-1.5">
+              <i data-lucide="info" class="w-4 h-4 text-amber-500"></i>
+              كيف تشتغل المفاوضة؟
+            </h3>
+            <p class="leading-relaxed">تقدر تقبل عرض الزبون مباشرة، أو ترسل <strong>عرض مضاد</strong> بسعر مناسب لك (مثلاً لو المسافة طويلة أو وقت عيد)، أو ترفض الطلب لو ما يناسبك. لما الزبون يقبل عرضك تبدأ الرحلة فوراً.</p>
+          </div>
+        </div>
+
+        <!-- Incoming Passenger Requests -->
+        <div class="lg:col-span-8">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+              <h2 class="font-extrabold text-slate-900 text-lg flex items-center gap-2">
+                <i data-lucide="radio" class="w-5 h-5 text-emerald-500"></i>
+                طلبات الزبائن القريبة (طبرق)
+              </h2>
+              <button id="btn-add-mock-req" class="text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-1.5 rounded-lg transition">+ محاكاة طلب جديد</button>
+            </div>
+            <div id="driver-incoming-list" class="flex flex-col gap-3"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: RATINGS & REVIEWS -->
+    <section id="view-reviews" class="view-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm text-center">
+            <div class="text-xs font-bold text-slate-500 mb-1">متوسط تقييم السائقين</div>
+            <div id="reviews-avg-num" class="text-5xl font-extrabold text-slate-900 my-2">4.8</div>
+            <div id="reviews-avg-stars" class="flex items-center justify-center gap-1 text-amber-400 mb-2"></div>
+            <div id="reviews-total-count" class="text-xs text-slate-500">بناءً على 3 تقييمات</div>
+
+            <div class="mt-5 pt-4 border-t border-slate-100 text-right">
+              <h3 class="font-extrabold text-sm text-slate-900 mb-2">أضف تقييم وتعليق سريع</h3>
+              <select id="review-driver-select" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 mb-2 font-semibold focus:outline-none focus:ring-2 focus:ring-amber-400"></select>
+              <div id="manual-rating-stars" class="flex items-center justify-center gap-1.5 my-2"></div>
+              <textarea id="manual-review-comment" rows="2" placeholder="اكتب رأيك في السائق والسيارة والالتزام..." class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 mb-2 focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+              <button id="btn-submit-manual-review" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-sm transition">إرسال التقييم</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <h2 class="font-extrabold text-lg text-slate-900 mb-4 flex items-center gap-2">
+              <i data-lucide="message-square-quote" class="w-5 h-5 text-amber-500"></i>
+              آراء وتقييمات الزبائن
+            </h2>
+            <div id="reviews-list" class="flex flex-col gap-3"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: AUTHENTICATION (REGISTRATION & LOGIN) -->
+    <section id="view-auth" class="view-panel hidden">
+      <div class="max-w-3xl mx-auto">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden">
+          <!-- Auth Header -->
+          <div class="bg-slate-900 text-white p-6 text-center">
+            <h2 class="text-2xl font-extrabold text-amber-400 mb-1">مرحباً بيك في تاكسيستي</h2>
+            <p class="text-sm text-slate-300">سجّل حسابك كزبون أو كسائق وابدأ رحلاتك داخل ليبيا</p>
+
+            <!-- Mode Tabs -->
+            <div class="inline-flex bg-slate-800 p-1 rounded-xl mt-4 border border-slate-700">
+              <button id="auth-tab-passenger" class="px-5 py-2 rounded-lg text-sm font-extrabold bg-amber-400 text-slate-950 transition">حساب زبون</button>
+              <button id="auth-tab-driver" class="px-5 py-2 rounded-lg text-sm font-extrabold text-slate-200 hover:bg-slate-700 transition">حساب سائق</button>
+              <button id="auth-tab-login" class="px-5 py-2 rounded-lg text-sm font-extrabold text-slate-200 hover:bg-slate-700 transition">تسجيل الدخول</button>
+            </div>
+          </div>
+
+          <div class="p-6">
+            <!-- PASSENGER REGISTRATION FORM -->
+            <form id="form-passenger-signup" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل *</label>
+                  <input id="p-name" type="text" required placeholder="مثال: أحمد علي المبروك" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم *</label>
+                  <input id="p-username" type="text" required placeholder="مثال: ahmed_tobruk" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">رقم البطاقة الشخصية *</label>
+                  <input id="p-id-num" type="text" required placeholder="رقم البطاقة أو الرقم الوطني" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف الليبي *</label>
+                  <input id="p-phone" type="tel" required placeholder="091XXXXXXX" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-bold text-slate-700 mb-1">رمز الحساب (كلمة المرور) *</label>
+                  <input id="p-pin" type="password" required placeholder="أدخل رمز سري لحسابك" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                </div>
+              </div>
+
+              <!-- Optional Passenger ID Photo -->
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">صورة البطاقة الشخصية (لتوثيق الحساب)</label>
+                <label class="upload-box rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer text-center" data-upload-wrap="p-id-photo">
+                  <input type="file" accept="image/*" capture="environment" class="hidden doc-file-input" id="p-id-photo" data-preview="prev-p-id-photo" />
+                  <img id="prev-p-id-photo" class="hidden max-h-28 rounded-lg mb-2 object-cover" alt="معاينة البطاقة" />
+                  <i data-lucide="camera" class="w-6 h-6 text-slate-400 mb-1"></i>
+                  <span class="text-xs font-bold text-slate-600">اضغط لتصوير أو رفع صورة البطاقة الشخصية</span>
+                </label>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-base shadow-md transition">
+                إنشاء حساب الزبون
+              </button>
+            </form>
+
+            <!-- DRIVER REGISTRATION FORM -->
+            <form id="form-driver-signup" class="hidden space-y-5">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+                  <i data-lucide="user-check" class="w-4 h-4 text-amber-500"></i>
+                  بيانات السائق الأساسية
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل *</label>
+                    <input id="d-name" type="text" required placeholder="مثال: سالم الفيتوري" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف *</label>
+                    <input id="d-phone" type="tel" required placeholder="092XXXXXXX" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">رمز الحساب *</label>
+                    <input id="d-pin" type="password" required placeholder="كلمة المرور / الرمز" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 mb-3 flex items-center gap-2">
+                  <i data-lucide="car-front" class="w-4 h-4 text-amber-500"></i>
+                  مواصفات السيارة
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">نوع السيارة *</label>
+                    <input id="d-car-type" type="text" required placeholder="تويوتا / هيونداي / كيا" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الموديل والسنة *</label>
+                    <input id="d-car-model" type="text" required placeholder="كورولا 2018" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">لون السيارة *</label>
+                    <input id="d-car-color" type="text" required placeholder="أبيض / فضي / أسود" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="camera" class="w-4 h-4 text-amber-500"></i>
+                    صور الأوراق والسيارة المطلوبة (5 صور)
+                  </h3>
+                  <span id="driver-docs-counter" class="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">0 / 5 صور</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <label class="upload-box rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer text-center min-h-[120px]" data-upload-wrap="d-doc-id">
+                    <input type="file" accept="image/*" capture="environment" class="hidden doc-file-input driver-doc-input" id="d-doc-id" data-preview="prev-d-doc-id" />
+                    <img id="prev-d-doc-id" class="hidden max-h-20 rounded-lg mb-1.5 object-cover" alt="البطاقة الشخصية" />
+                    <i data-lucide="id-card" class="w-6 h-6 text-slate-400 mb-1"></i>
+                    <span class="text-xs font-bold text-slate-700">1. البطاقة الشخصية *</span>
+                  </label>
+
+                  <label class="upload-box rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer text-center min-h-[120px]" data-upload-wrap="d-doc-license">
+                    <input type="file" accept="image/*" capture="environment" class="hidden doc-file-input driver-doc-input" id="d-doc-license" data-preview="prev-d-doc-license" />
+                    <img id="prev-d-doc-license" class="hidden max-h-20 rounded-lg mb-1.5 object-cover" alt="رخصة القيادة" />
+                    <i data-lucide="credit-card" class="w-6 h-6 text-slate-400 mb-1"></i>
+                    <span class="text-xs font-bold text-slate-700">2. رخصة القيادة *</span>
+                  </label>
+
+                  <label class="upload-box rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer text-center min-h-[120px]" data-upload-wrap="d-doc-plate">
+                    <input type="file" accept="image/*" capture="environment" class="hidden doc-file-input driver-doc-input" id="d-doc-plate" data-preview="prev-d-doc-plate" />
+                    <img id="prev-d-doc-plate" class="hidden max-h-20 rounded-lg mb-1.5 object-cover" alt="لوحة السيارة" />
+                    <i data-lucide="hash" class="w-6 h-6 text-slate-400 mb-1"></i>
+                    <span class="text-xs font-bold text-slate-700">3. لوحة السيارة *</span>
+                  </label>
+
+                  <label class="upload-box rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer text-center min-h-[120px]" data-upload-wrap="d-doc-car">
+                    <input type="file" accept="image/*" capture="environment" class="hidden doc-file-input driver-doc-input" id="d-doc-car" data-preview="prev-d-doc-car" />
+                    <img id="prev-d-doc-car" class="hidden max-h-20 rounded-lg mb-1.5 object-cover" alt="صورة السيارة" />
+                    <i data-lucide="car" class="w-6 h-6 text-slate-400 mb-1"></i>
+                    <span class="text-xs font-bold text-slate-700">4. صورة السيارة *</span>
+                  </label>
+
+                  <label class="upload-box rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer text-center min-h-[120px]" data-upload-wrap="d-doc-book">
+                    <input type="file" accept="image/*" capture="environment" class="hidden doc-file-input driver-doc-input" id="d-doc-book" data-preview="prev-d-doc-book" />
+                    <img id="prev-d-doc-book" class="hidden max-h-20 rounded-lg mb-1.5 object-cover" alt="كتيب السيارة" />
+                    <i data-lucide="book-open" class="w-6 h-6 text-slate-400 mb-1"></i>
+                    <span class="text-xs font-bold text-slate-700">5. كتيب السيارة *</span>
+                  </label>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold text-base shadow-md transition">
+                تسجيل حساب السائق وإرسال الأوراق
+              </button>
+            </form>
+
+            <!-- LOGIN FORM -->
+            <form id="form-login" class="hidden space-y-4 max-w-md mx-auto">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف أو اسم المستخدم</label>
+                <input id="login-id" type="text" required placeholder="091XXXXXXX أو username" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رمز الحساب (كلمة المرور)</label>
+                <input id="login-pin" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+              <button type="submit" class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-base shadow-md transition">
+                دخول
+              </button>
+              <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row gap-2">
+                <button type="button" id="btn-demo-passenger" class="flex-1 py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs border border-blue-200 transition">دخول تجريبي كزبون</button>
+                <button type="button" id="btn-demo-driver" class="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs border border-emerald-200 transition">دخول تجريبي كسائق</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Post-Trip Rating Modal -->
+  <div id="rating-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl text-center">
+      <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
+        <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+      </div>
+      <h3 class="text-xl font-extrabold text-slate-900 mb-1">وصلت بالسلامة!</h3>
+      <p id="rating-modal-sub" class="text-sm text-slate-600 mb-4">المبلغ المطلوب كاش للسائق: <strong class="text-emerald-700">0 د.ل</strong></p>
+
+      <div class="mb-3">
+        <div class="text-xs font-bold text-slate-700 mb-2">قيّم السائق</div>
+        <div id="modal-rating-stars" class="flex items-center justify-center gap-2"></div>
+      </div>
+      <textarea id="modal-rating-comment" rows="3" placeholder="اكتب تعليقك عن السائق والسيارة (اختياري)" class="w-full text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+
+      <div class="flex gap-2">
+        <button id="btn-submit-trip-rating" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-sm transition">إرسال التقييم</button>
+        <button id="btn-skip-trip-rating" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">تخطي</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Counter Offer Modal (for Driver Dashboard or Passenger Counter) -->
+  <div id="counter-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+      <h3 id="counter-modal-title" class="text-lg font-extrabold text-slate-900 mb-1">إرسال عرض مضاد</h3>
+      <p id="counter-modal-sub" class="text-xs text-slate-500 mb-4">اقترح سعراً جديداً للرحلة (كاش)</p>
+      <div class="relative mb-4">
+        <input id="counter-modal-input" type="number" min="1" step="0.5" class="w-full text-center text-2xl font-extrabold py-2.5 bg-amber-50 border-2 border-amber-400 rounded-xl focus:outline-none" />
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-700">د.ل</span>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-confirm-counter" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-extrabold text-sm transition">إرسال العرض</button>
+        <button id="btn-cancel-counter" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-500 mt-auto">
+    تاكسيستي — مخصص لليبيا • الدفع كاش فقط • إحداثيات طبرق الحقيقية
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
